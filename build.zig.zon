@@ -1,0 +1,23 @@
+.{
+    .name = .zinto,
+    .version = "0.1.0",
+    // Changing this has security and trust implications.
+    .fingerprint = 0xe77991ebaa1da573,
+    .minimum_zig_version = "0.15.2",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tools",
+        "frontend",
+        "README.md",
+        "LICENSE",
+    },
+    .dependencies = .{
+        // TODO: wire real deps once chosen/confirmed:
+        // - libxev
+        // - turf (webview)
+        // - any JSON/schema helpers if desired
+    },
+}
+

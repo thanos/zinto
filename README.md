@@ -4,7 +4,7 @@ Zinto is a desktop application framework. It uses Zig for the backend and Svelte
 
 ## Core Stack
 
-* **Backend:** Zig 0.14.0.
+* **Backend:** Zig 0.15.2.
 * **Frontend:** SvelteKit with `adapter-static`.
 * **Build Tool:** Bun.
 * **Webview:** `turf`.
@@ -41,6 +41,46 @@ Zig embeds the frontend production build directly into the binary. A custom URI 
 2. **Codegen:** A build step scans `frontend/dist` and generates `assets.zig`.
 3. **Compilation:** Zig compiles the backend code and embeds the assets.
 4. **Output:** A single executable under 1MB.
+
+## Quickstart (Scaffold)
+
+This repo now contains a working scaffold that matches the architecture described above:
+
+- A **Zig backend skeleton** under `src/` with:
+  - `src/bridge.zig`: JSON IPC + comptime API dispatch (starter `ping` + `echo`)
+  - `src/assets.zig`: placeholder asset server (overwritten by codegen)
+  - `src/webview_stub.zig`: **stub webview adapter** so the project has a runnable contract even before integrating a real webview library
+  - `src/async.zig`: background worker thread (placeholder for a real `libxev` loop)
+- A **SvelteKit + adapter-static** frontend under `frontend/` that builds to `frontend/dist`.
+
+### Prereqs
+
+- Zig **0.15.2**
+- Node.js **25.3.0** (recommended for local tooling; Bun is the build tool)
+- Bun
+
+### Commands
+
+From repo root:
+
+- Generate embedded assets + TypeScript API definitions:
+
+  - `zig build codegen`
+
+- Build:
+
+  - `zig build`
+
+- Run (stub webview prints the embedded `index.html` preview to stdout):
+
+  - `zig build run`
+
+### Next integration steps
+
+- Replace `src/webview_stub.zig` with a real implementation (e.g., turf/webview) and:
+  - bind the `zinto://` protocol handler to `src/assets.zig`
+  - bind the IPC handler to `src/bridge.zig` and dispatch results back via the webview’s dispatch mechanism
+- Replace `src/async.zig`’s placeholder loop with a `libxev` event loop and message passing as described below.
 
 ## Implementation Requirements
 

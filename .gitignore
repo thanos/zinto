@@ -1,3 +1,17 @@
+zig-cache/
+zig-out/
+.zig-cache/
+
+frontend/node_modules/
+frontend/.svelte-kit/
+frontend/build/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+
+.DS_Store
+
 .zig-cache/
 zig-out/
 *.o
+.tmp_zig_init/
