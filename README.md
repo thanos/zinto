@@ -7,7 +7,7 @@ Zinto is a desktop application framework. It uses Zig for the backend and Svelte
 * **Backend:** Zig 0.14.0.
 * **Frontend:** SvelteKit with `adapter-static`.
 * **Build Tool:** Bun.
-* **Webview:** `webview-zig` or `turf`.
+* **Webview:** `turf`.
 * **Async I/O:** `libxev`.
 
 ## Architecture
@@ -18,7 +18,7 @@ The application runs as a single native binary. The main thread manages the OS w
 
 ### IPC Bridge
 
-Communication between Svelte and Zig uses a JSON-based message bridge. Zig uses `comptime` reflection to parse and dispatch commands. This eliminates macros and runtime overhead.
+Communication between Svelte and Zig uses a JSON-based message bridge. Zig uses `comptime` reflection to parse and dispatch commands. 
 
 ### Asset Handling
 
@@ -32,7 +32,7 @@ Zig embeds the frontend production build directly into the binary. A custom URI 
 * `assets.zig`: Embedded file map.
 
 
-* `/frontend`: SvelteKit project.
+* `/frontend`: Svelte project.
 * `build.zig`: Unified build script for Bun and Zig.
 
 ## Build Pipeline
@@ -58,4 +58,4 @@ The build system must generate a TypeScript definition file (`api.d.ts`) based o
 
 ---
 
-**Would you like me to generate the initial `build.zig` file based on these technical specifications?**
+
