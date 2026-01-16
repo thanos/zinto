@@ -9,6 +9,10 @@ frontend/dist/
 frontend/.env
 frontend/.env.*
 
+.zinto_assets/
+.tmp_zig_init/
+frontend/assets_embed.gen.zig
+
 .DS_Store
 
 .zig-cache/

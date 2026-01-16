@@ -27,7 +27,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    assets_mod.addImport("zinto_webview", webview_mod);
 
     // --- Codegen: assets.zig from frontend/dist
     const gen_assets = b.addExecutable(.{
@@ -66,7 +65,9 @@ pub fn build(b: *std.Build) void {
 
     const run_gen_assets = b.addRunArtifact(gen_assets);
     run_gen_assets.addArg(b.pathFromRoot("frontend/dist"));
-    run_gen_assets.addArg(b.pathFromRoot("src/assets.zig"));
+    // Generate into `frontend/` so `@embedFile("dist/...")` paths don't need ".." segments.
+    // The repo-root `assets_embed.zig` is a stable stub used when `-Dfrontend=false`.
+    run_gen_assets.addArg(b.pathFromRoot("frontend/assets_embed.gen.zig"));
     run_gen_assets.step.dependOn(&bun_build.step);
 
     const run_gen_api = b.addRunArtifact(gen_api);
@@ -82,10 +83,70 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         }),
     });
+    const turf_dep = b.dependency("turf", .{});
+    const turf_mod = b.createModule(.{
+        .root_source_file = turf_dep.path("src/turf.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    exe.root_module.addImport("turf", turf_mod);
+    webview_mod.addImport("turf", turf_mod);
+
+    // Turf needs platform-specific linking (mirrors vendor/turf/build.zig).
+    switch (target.result.os.tag) {
+        .macos => {
+            exe.linkFramework("Cocoa");
+            exe.linkFramework("WebKit");
+            exe.addCSourceFile(.{
+                .file = turf_dep.path("src/platforms/macos/cocoa_bridge.m"),
+                .flags = &[_][]const u8{"-fobjc-arc"},
+            });
+            exe.linkLibC();
+        },
+        .linux => {
+            exe.linkSystemLibrary("gtk4");
+            exe.linkSystemLibrary("webkitgtk-6.0");
+            exe.linkSystemLibrary("javascriptcoregtk-6.0");
+            exe.linkLibC();
+        },
+        .windows => {
+            const arch = target.result.cpu.arch;
+            const arch_dir = switch (arch) {
+                .x86_64 => "windows-x86_64",
+                .aarch64 => "windows-aarch64",
+                .x86 => "windows-x86",
+                else => @panic("Unsupported Windows architecture"),
+            };
+            exe.addLibraryPath(turf_dep.path(b.fmt("src/platforms/windows/lib/{s}", .{arch_dir})));
+            exe.linkSystemLibrary("WebView2Loader");
+            exe.linkSystemLibrary("ole32");
+            exe.linkSystemLibrary("shell32");
+            exe.linkSystemLibrary("shlwapi");
+            exe.linkSystemLibrary("user32");
+            exe.linkSystemLibrary("gdi32");
+            exe.linkLibC();
+
+            const dll_path = b.fmt("src/platforms/windows/lib/{s}/WebView2Loader.dll", .{arch_dir});
+            const install_dll = b.addInstallBinFile(turf_dep.path(dll_path), "WebView2Loader.dll");
+            b.getInstallStep().dependOn(&install_dll.step);
+        },
+        else => {},
+    }
     exe.root_module.addImport("zinto_webview", webview_mod);
     exe.root_module.addImport("zinto_bridge", bridge_mod);
     exe.root_module.addImport("zinto_async", async_mod);
     exe.root_module.addImport("zinto_assets", assets_mod);
+
+    // Embedded asset map comes from codegen (default) or a committed stub.
+    const assets_embed_root = if (run_frontend) b.path("frontend/assets_embed.gen.zig") else b.path("assets_embed.zig");
+    const assets_embed_mod = b.createModule(.{
+        .root_source_file = assets_embed_root,
+        .target = target,
+        .optimize = optimize,
+    });
+    assets_embed_mod.addImport("zinto_webview", webview_mod);
+    assets_mod.addImport("zinto_assets_embed", assets_embed_mod);
+    webview_mod.addImport("zinto_assets", assets_mod);
 
     if (run_frontend) {
         exe.step.dependOn(&run_gen_assets.step);
@@ -100,7 +161,9 @@ pub fn build(b: *std.Build) void {
     run_step.dependOn(&run_cmd.step);
 
     const codegen_step = b.step("codegen", "Regenerate frontend build, embedded assets, and api.d.ts");
-    codegen_step.dependOn(&run_gen_assets.step);
     codegen_step.dependOn(&run_gen_api.step);
+    if (run_frontend) {
+        codegen_step.dependOn(&run_gen_assets.step);
+    }
 }
 
