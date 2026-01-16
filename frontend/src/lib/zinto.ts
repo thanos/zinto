@@ -40,6 +40,43 @@ export function defaultTransport(): ZintoTransport {
     return { invoke: (payload) => w.__zinto_invoke__(payload) };
   }
 
+  // Turf bridge (used by Zinto when running via turf webview).
+  // JS -> native: window.turf.send({ type: "zinto_ipc", message: "<json>" })
+  // native -> JS: message type "zinto_ipc_response" with data = { ...response... }
+  if (w.turf && typeof w.turf.send === 'function' && typeof w.turf.onMessage === 'function') {
+    const pending = new Map<number, { resolve: (s: string) => void; reject: (e: any) => void }>();
+    let hooked = false;
+
+    function ensureHooked() {
+      if (hooked) return;
+      hooked = true;
+      w.turf.onMessage('zinto_ipc_response', (data: any) => {
+        const id = data?.id;
+        if (typeof id !== 'number') return;
+        const p = pending.get(id);
+        if (!p) return;
+        pending.delete(id);
+        p.resolve(JSON.stringify(data));
+      });
+    }
+
+    return {
+      invoke(payload: string) {
+        ensureHooked();
+        const req = JSON.parse(payload) as { id: number };
+        return new Promise<string>((resolve, reject) => {
+          pending.set(req.id, { resolve, reject });
+          try {
+            w.turf.send({ type: 'zinto_ipc', data: payload });
+          } catch (e) {
+            pending.delete(req.id);
+            reject(e);
+          }
+        });
+      }
+    };
+  }
+
   // Common webview bridge shape: window.external.invoke(payload)
   if (w.external && typeof w.external.invoke === 'function') {
     return { invoke: (payload) => w.external.invoke(payload) };

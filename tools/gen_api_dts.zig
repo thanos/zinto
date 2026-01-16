@@ -10,7 +10,7 @@ pub fn main() !void {
     var args = std.process.args();
     _ = args.next(); // exe
     const out_file = args.next() orelse {
-        try std.io.getStdErr().writer().print("usage: gen_api_dts <output_api_dts>\n", .{});
+        std.debug.print("usage: gen_api_dts <output_api_dts>\n", .{});
         return error.InvalidArgs;
     };
 

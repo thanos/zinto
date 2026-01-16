@@ -7,7 +7,7 @@ Zinto is a desktop application framework. It uses Zig for the backend and Svelte
 * **Backend:** Zig 0.15.2.
 * **Frontend:** SvelteKit with `adapter-static`.
 * **Build Tool:** Bun.
-* **Webview:** `turf`.
+* **Webview:** `zig-webui` (default) or `turf` (select via `-Dui=turf`).
 * **Async I/O:** `libxev`.
 
 ## Architecture
@@ -71,7 +71,7 @@ From repo root:
 
   - `zig build`
 
-- Run (stub webview prints the embedded `index.html` preview to stdout):
+- Run (default UI backend is `webui`; use `-Dui=turf` for Turf):
 
   - `zig build run`
 

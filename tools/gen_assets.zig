@@ -3,7 +3,8 @@ const std = @import("std");
 fn mimeForPath(path: []const u8) []const u8 {
     const ext = std.fs.path.extension(path);
     if (std.mem.eql(u8, ext, ".html")) return "text/html; charset=utf-8";
-    if (std.mem.eql(u8, ext, ".js")) return "text/javascript; charset=utf-8";
+    // Use application/javascript to satisfy stricter module loaders.
+    if (std.mem.eql(u8, ext, ".js")) return "application/javascript; charset=utf-8";
     if (std.mem.eql(u8, ext, ".css")) return "text/css; charset=utf-8";
     if (std.mem.eql(u8, ext, ".json")) return "application/json; charset=utf-8";
     if (std.mem.eql(u8, ext, ".svg")) return "image/svg+xml";
@@ -23,7 +24,7 @@ pub fn main() !void {
     var args = std.process.args();
     _ = args.next(); // exe
     const dist_dir = args.next() orelse {
-        try std.io.getStdErr().writer().print("usage: gen_assets <frontend_dist_dir> <output_assets_zig>\n", .{});
+        std.debug.print("usage: gen_assets <frontend_dist_dir> <output_assets_zig>\n", .{});
         return error.InvalidArgs;
     };
     const out_file = args.next() orelse return error.InvalidArgs;
@@ -102,8 +103,12 @@ pub fn main() !void {
         defer gpa.free(asset_path);
         const mime = mimeForPath(asset_path);
 
-        // Embed uses a path relative to this generated file (src/assets.zig).
-        const embed_rel = try std.fs.path.relative(gpa, "src", f.fs_path);
+        // `@embedFile` paths are relative to the generated file, not CWD.
+        // Zig 0.15+ rejects ".." segments for package-path sandboxing, so the caller must
+        // choose an output location where assets can be referenced without ".." (e.g.
+        // generating into `frontend/` so `frontend/dist/...` becomes `dist/...`).
+        const out_dir = std.fs.path.dirname(out_file) orelse ".";
+        const embed_rel = try std.fs.path.relative(gpa, out_dir, f.fs_path);
         defer gpa.free(embed_rel);
 
         try w.print(

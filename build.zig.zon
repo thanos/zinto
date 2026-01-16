@@ -7,6 +7,8 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "assets_embed.zig",
+        "vendor",
         "src",
         "tools",
         "frontend",
@@ -14,10 +16,10 @@
         "LICENSE",
     },
     .dependencies = .{
-        // TODO: wire real deps once chosen/confirmed:
-        // - libxev
-        // - turf (webview)
-        // - any JSON/schema helpers if desired
+        .turf = .{ .path = "vendor/turf" },
+        .zig_webui = .{
+            .url = "https://github.com/webui-dev/zig-webui/archive/refs/heads/main.tar.gz",
+            .hash = "zig_webui-2.5.0-beta.4-M4z7zfBlAQDm7VVsOShCKu-VqoXZb7mk3hcQUxy3BOR2",
+        },
     },
 }
-
