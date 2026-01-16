@@ -6,9 +6,12 @@ pub fn build(b: *std.Build) void {
     const host_target = b.resolveTargetQuery(.{});
 
     const run_frontend = b.option(bool, "frontend", "Run Bun install/build and regenerate embedded assets") orelse true;
+    const ui = b.option([]const u8, "ui", "UI backend: turf|webui") orelse "webui";
 
     const webview_mod = b.createModule(.{
-        .root_source_file = b.path("src/webview_stub.zig"),
+        .root_source_file = b.path(
+            if (std.mem.eql(u8, ui, "webui")) "src/webview_webui.zig" else "src/webview_stub.zig",
+        ),
         .target = target,
         .optimize = optimize,
     });
@@ -83,54 +86,68 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         }),
     });
-    const turf_dep = b.dependency("turf", .{});
-    const turf_mod = b.createModule(.{
-        .root_source_file = turf_dep.path("src/turf.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    exe.root_module.addImport("turf", turf_mod);
-    webview_mod.addImport("turf", turf_mod);
 
-    // Turf needs platform-specific linking (mirrors vendor/turf/build.zig).
-    switch (target.result.os.tag) {
-        .macos => {
-            exe.linkFramework("Cocoa");
-            exe.linkFramework("WebKit");
-            exe.addCSourceFile(.{
-                .file = turf_dep.path("src/platforms/macos/cocoa_bridge.m"),
-                .flags = &[_][]const u8{"-fobjc-arc"},
-            });
-            exe.linkLibC();
-        },
-        .linux => {
-            exe.linkSystemLibrary("gtk4");
-            exe.linkSystemLibrary("webkitgtk-6.0");
-            exe.linkSystemLibrary("javascriptcoregtk-6.0");
-            exe.linkLibC();
-        },
-        .windows => {
-            const arch = target.result.cpu.arch;
-            const arch_dir = switch (arch) {
-                .x86_64 => "windows-x86_64",
-                .aarch64 => "windows-aarch64",
-                .x86 => "windows-x86",
-                else => @panic("Unsupported Windows architecture"),
-            };
-            exe.addLibraryPath(turf_dep.path(b.fmt("src/platforms/windows/lib/{s}", .{arch_dir})));
-            exe.linkSystemLibrary("WebView2Loader");
-            exe.linkSystemLibrary("ole32");
-            exe.linkSystemLibrary("shell32");
-            exe.linkSystemLibrary("shlwapi");
-            exe.linkSystemLibrary("user32");
-            exe.linkSystemLibrary("gdi32");
-            exe.linkLibC();
+    if (std.mem.eql(u8, ui, "turf")) {
+        const turf_dep = b.dependency("turf", .{});
+        const turf_mod = b.createModule(.{
+            .root_source_file = turf_dep.path("src/turf.zig"),
+            .target = target,
+            .optimize = optimize,
+        });
+        exe.root_module.addImport("turf", turf_mod);
+        webview_mod.addImport("turf", turf_mod);
 
-            const dll_path = b.fmt("src/platforms/windows/lib/{s}/WebView2Loader.dll", .{arch_dir});
-            const install_dll = b.addInstallBinFile(turf_dep.path(dll_path), "WebView2Loader.dll");
-            b.getInstallStep().dependOn(&install_dll.step);
-        },
-        else => {},
+        // Turf needs platform-specific linking (mirrors vendor/turf/build.zig).
+        switch (target.result.os.tag) {
+            .macos => {
+                exe.linkFramework("Cocoa");
+                exe.linkFramework("WebKit");
+                exe.addCSourceFile(.{
+                    .file = turf_dep.path("src/platforms/macos/cocoa_bridge.m"),
+                    .flags = &[_][]const u8{"-fobjc-arc"},
+                });
+                exe.linkLibC();
+            },
+            .linux => {
+                exe.linkSystemLibrary("gtk4");
+                exe.linkSystemLibrary("webkitgtk-6.0");
+                exe.linkSystemLibrary("javascriptcoregtk-6.0");
+                exe.linkLibC();
+            },
+            .windows => {
+                const arch = target.result.cpu.arch;
+                const arch_dir = switch (arch) {
+                    .x86_64 => "windows-x86_64",
+                    .aarch64 => "windows-aarch64",
+                    .x86 => "windows-x86",
+                    else => @panic("Unsupported Windows architecture"),
+                };
+                exe.addLibraryPath(turf_dep.path(b.fmt("src/platforms/windows/lib/{s}", .{arch_dir})));
+                exe.linkSystemLibrary("WebView2Loader");
+                exe.linkSystemLibrary("ole32");
+                exe.linkSystemLibrary("shell32");
+                exe.linkSystemLibrary("shlwapi");
+                exe.linkSystemLibrary("user32");
+                exe.linkSystemLibrary("gdi32");
+                exe.linkLibC();
+
+                const dll_path = b.fmt("src/platforms/windows/lib/{s}/WebView2Loader.dll", .{arch_dir});
+                const install_dll = b.addInstallBinFile(turf_dep.path(dll_path), "WebView2Loader.dll");
+                b.getInstallStep().dependOn(&install_dll.step);
+            },
+            else => {},
+        }
+    } else if (std.mem.eql(u8, ui, "webui")) {
+        const zig_webui_dep = b.dependency("zig_webui", .{
+            .target = target,
+            .optimize = optimize,
+            .is_static = true,
+        });
+        const webui_mod_dep = zig_webui_dep.module("webui");
+        exe.root_module.addImport("webui", webui_mod_dep);
+        webview_mod.addImport("webui", webui_mod_dep);
+    } else {
+        std.debug.panic("Unknown -Dui={s}. Expected 'turf' or 'webui'.", .{ui});
     }
     exe.root_module.addImport("zinto_webview", webview_mod);
     exe.root_module.addImport("zinto_bridge", bridge_mod);
